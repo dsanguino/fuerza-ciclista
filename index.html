@@ -188,6 +188,13 @@ body.wk .timer{display:none!important}
 .w7 b{display:grid;place-items:center;height:36px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-family:"Barlow Condensed",sans-serif;font-size:18px;color:var(--ink);margin-bottom:2px}
 .w7 b.l1{background:color-mix(in srgb,var(--green) 25%,var(--card))}.w7 b.l2{background:color-mix(in srgb,var(--green) 50%,var(--card))}.w7 b.l3{background:color-mix(in srgb,var(--green) 75%,var(--card))}.w7 b.l4{background:var(--green);color:#fff}
 .w7 .td b{outline:2px solid var(--orange);outline-offset:1px}
+.w7 button{border:0;background:none;padding:0;color:inherit;font:inherit;min-height:44px;width:100%}
+.w7 button:disabled{opacity:.35}
+.dnav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;align-items:center;margin:4px 0 10px}
+.dnav h2{margin:0;text-align:center}
+.dnav button{border:1px solid var(--line);background:var(--card);border-radius:50%;width:44px;height:44px;font-size:20px}
+.dnav button:disabled{opacity:.35}
+.svd{font-size:14px;color:var(--green);text-align:center;margin:8px 0 0;font-weight:600}
 .ck{display:flex;align-items:center;gap:10px;min-height:52px;margin-top:8px;font-size:15px}
 .ck input{width:24px;height:24px;accent-color:var(--green);flex:none}
 .wk .t.f2{display:flex}.wk .t.f2 i{border-radius:0}.wk .t i.o{background:var(--orange)}
@@ -255,7 +262,8 @@ if(!S.v2){S.goal=2;S.v2=1}if(!S.days)S.days={};if(!S.rides)S.rides=[];
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 try{window.claude?.hot?.snapshot?.(()=>S)}catch(e){}
 const dow=new Date().getDay();
-let st={tab:'dia',ses:({1:'A',4:'B'})[dow]||'M',cat:'',q:'',confirm:null};
+let st={tab:'dia',ses:({1:'A',4:'B'})[dow]||'M',cat:'',q:'',confirm:null,day:null};
+const curDay=()=>st.day&&st.day<today()?st.day:today();
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2200)};
 const week=()=>Math.floor((pd(today())-pd(S.start))/864e5/7)+1;
 const phase=w=>w<1?'Antes del inicio':w%4===0?'Descarga':w<=3?'Base':w<=8?'Fuerza':w<=12?'Potencia':'Mantenimiento';
@@ -275,7 +283,10 @@ return '<button class="row'+(ok?' ok':'')+'" data-open="'+n+'" style="--c:'+CAT[
 
 const HAB=[['p','Proteína en cada comida'],['v','Verde en almuerzo y cena'],['a','2 L de agua'],['m','8.000 pasos o bici']];
 const dayOf=k=>S.days[k]||(S.days[k]={});
-const setDay=(f,v)=>{const o=dayOf(today());o[f]=v===''?'':Number(String(v).replace(',','.'));save()};
+const hhmm=t=>new Date(t).toLocaleTimeString('es-CO',{hour:'numeric',minute:'2-digit'});
+const savedTxt=o=>o&&o.t?'✓ Guardado '+hhmm(o.t):'Se guarda solo al tocar o escribir';
+const markSaved=()=>{const o=dayOf(curDay());o.t=Date.now();save();const e=$('dsv');if(e)e.textContent=savedTxt(o)};
+const setDay=(f,v)=>{const o=dayOf(curDay());o[f]=v===''?'':Number(String(v).replace(',','.'));markSaved()};
 const habN=k=>{const o=S.days[k]||{};return HAB.filter(h=>o[h[0]]).length};
 const weekKeys=mon=>{const d=pd(mon),a=[];for(let i=0;i<7;i++){a.push(iso(d));d.setDate(d.getDate()+1)}return a};
 const prevMon=mon=>{const d=pd(mon);d.setDate(d.getDate()-7);return iso(d)};
@@ -285,14 +296,16 @@ const lastWaist=()=>{const k=Object.keys(S.days).filter(k=>S.days[k].cm!==''&&S.
 function daySum(){const tw=monday(today()),a=avgKg(tw),b=avgKg(prevMon(tw)),hs=weekKeys(tw).reduce((s,k)=>s+habN(k),0),lw=lastWaist(),dk=a!=null&&b!=null?Math.round((a-b)*10)/10:null;
 return '<div class="kp"><div><b>'+hs+'/28</b><span>hábitos esta semana</span></div><div><b>'+bikeWeek(tw)+'/3</b><span>días de bici (20 min o más)</span></div><div><b>'+Math.min(strengthCount(tw),S.goal)+'/'+S.goal+'</b><span>sesiones de fuerza</span></div><div><b>'+(a!=null?num(a.toFixed(1)):'–')+'</b><span>kg, promedio de la semana'+(dk!=null?' ('+(dk>0?'+':'')+num(dk)+' vs anterior)':'')+'</span></div></div>'+
 (lw?'<p class="note">Última cintura: '+num(lw[1])+' cm ('+fmt(lw[0])+')'+((pd(today())-pd(lw[0]))/864e5>=14?'. Toca medirla hoy.':'.')+' Meta: menos de 89 cm.</p>':'<p class="note">Mide la cintura cada 2 semanas, a la altura del ombligo. Meta: menos de 89 cm.</p>')}
-function vDia(){const k=today(),o=dayOf(k),tw=monday(k);
-return '<h2 style="margin-top:4px">Hábitos de hoy</h2><div class="hb">'+HAB.map(([f,t])=>'<button data-hab="'+f+'" aria-pressed="'+!!o[f]+'"><span>'+t+'</span><span class="st">'+(o[f]?'✓':'')+'</span></button>').join('')+'</div>'+
-'<div class="w7">'+weekKeys(tw).map(d=>'<div class="'+(d===k?'td':'')+'"><b class="l'+habN(d)+'">'+habN(d)+'</b>'+pd(d).toLocaleDateString('es-CO',{weekday:'narrow'})+'</div>').join('')+'</div>'+
-'<h2>Bici</h2><div class="card"><div class="r2"><div><label for="dbk">Minutos hoy</label><input id="dbk" data-day="bike" type="number" inputmode="numeric" min="0" value="'+esc(o.bike??'')+'"></div><div><label for="dz2">Intensidad</label><button id="dz2" class="tg" data-hab="z2" aria-pressed="'+!!o.z2+'">'+(o.z2?'✓ ':'')+'En zona 2</button></div></div><p class="note">Zona 2: puedes hablar en frases completas (más o menos por debajo de 134 lpm). Suma 5 min por semana hasta 45–60.</p><button class="btn alt" data-t="bici">Registrar salida completa en Bici</button></div>'+
+function vDia(){const k=curDay(),isT=k===today(),o=dayOf(k),tw=monday(k);
+return '<div class="dnav"><button data-dnav="-1" aria-label="Día anterior">◀</button><h2>'+(isT?'Hábitos de hoy':'Hábitos del '+fmt(k))+'</h2><button data-dnav="1" aria-label="Día siguiente"'+(isT?' disabled':'')+'>▶</button></div><div class="hb">'+HAB.map(([f,t])=>'<button data-hab="'+f+'" aria-pressed="'+!!o[f]+'"><span>'+t+'</span><span class="st">'+(o[f]?'✓':'')+'</span></button>').join('')+'</div>'+
+'<div class="w7">'+weekKeys(tw).map(d=>'<div class="'+(d===k?'td':'')+'"><button data-dsel="'+d+'"'+(d>today()?' disabled':'')+' aria-label="'+fmt(d)+'"><b class="l'+habN(d)+'">'+habN(d)+'</b>'+pd(d).toLocaleDateString('es-CO',{weekday:'narrow'})+'</button></div>').join('')+'</div>'+
+(isT?'':'<button class="btn alt" data-dsel="'+today()+'" style="margin-top:8px">Volver a hoy</button>')+
+'<h2>Bici</h2><div class="card"><div class="r2"><div><label for="dbk">Minutos'+(isT?' hoy':'')+'</label><input id="dbk" data-day="bike" type="number" inputmode="numeric" min="0" value="'+esc(o.bike??'')+'"></div><div><label for="dz2">Intensidad</label><button id="dz2" class="tg" data-hab="z2" aria-pressed="'+!!o.z2+'">'+(o.z2?'✓ ':'')+'En zona 2</button></div></div><p class="note">Zona 2: puedes hablar en frases completas (más o menos por debajo de 134 lpm). Suma 5 min por semana hasta 45–60.</p><button class="btn alt" data-t="bici">Registrar salida completa en Bici</button></div>'+
 '<h2>Cuerpo</h2><div class="card"><div class="r2"><div><label for="dkg">Peso en ayunas (kg)</label><input id="dkg" data-day="kg" type="number" inputmode="decimal" step="0.05" min="0" value="'+esc(o.kg??'')+'"></div><div><label for="dcm">Cintura (cm)</label><input id="dcm" data-day="cm" type="number" inputmode="decimal" step="0.5" min="0" value="'+esc(o.cm??'')+'"></div></div></div>'+
+'<button class="btn" data-x="saveDay">Guardar día</button><p class="svd" id="dsv">'+savedTxt(o)+'</p>'+
 '<h2>Semana</h2><div id="dsum">'+daySum()+'</div>'}
 const yn=v=>v?'Sí':'No';
-const daysTsv=()=>Object.keys(S.days).sort().filter(k=>Object.keys(S.days[k]).length).map(k=>{const o=S.days[k];return[k,yn(o.p),yn(o.v),yn(o.a),yn(o.m),o.bike??'',yn(o.z2),num(o.kg??''),num(o.cm??'')].join('\t')}).join('\n');
+const daysTsv=()=>Object.keys(S.days).sort().filter(k=>Object.keys(S.days[k]).some(f=>f!=='t')).map(k=>{const o=S.days[k];return[k,yn(o.p),yn(o.v),yn(o.a),yn(o.m),o.bike??'',yn(o.z2),num(o.kg??''),num(o.cm??'')].join('\t')}).join('\n');
 const RT={casa:'En casa',ruta:'Ruta',tray:'Trayecto'};
 const spd=r=>r.km&&r.min?r.km/(r.min/60):null;
 const rideStats=mon=>{const l=S.rides.filter(r=>monday(r.date)===mon);return{n:l.filter(r=>r.min>=20).length,min:l.reduce((a,r)=>a+(Number(r.min)||0),0),casa:l.filter(r=>r.type==='casa').reduce((a,r)=>a+(Number(r.min)||0),0)}};
@@ -408,14 +421,17 @@ const stopT=()=>{clearInterval(tH);tH=null;tEnd=0;$('timer').classList.remove('o
 
 async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg);return true}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}t.remove();toast(ok?msg:'No se pudo copiar en este navegador');return ok}}
 
-document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-t],[data-ses],[data-cat],[data-open],[data-x],[data-ask],[data-del],[data-rpe],[data-hab],[data-rask],[data-rdel]');if(b&&b.dataset.x&&b.dataset.x[0]==='v'&&b.dataset.vn){vidAction(b.dataset.x,Number(b.dataset.vn),b.dataset.vb);return}if(!b)return;const d=b.dataset;
-if(d.t){st.tab=d.t;st.confirm=null;render();window.scrollTo(0,0)}
+document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-t],[data-ses],[data-cat],[data-open],[data-x],[data-ask],[data-del],[data-rpe],[data-hab],[data-rask],[data-rdel],[data-dnav],[data-dsel]');if(b&&b.dataset.x&&b.dataset.x[0]==='v'&&b.dataset.vn){vidAction(b.dataset.x,Number(b.dataset.vn),b.dataset.vb);return}if(!b)return;const d=b.dataset;
+if(d.t){st.tab=d.t;st.confirm=null;st.day=null;render();window.scrollTo(0,0)}
 else if(d.ses){st.ses=d.ses;render()}
 else if(d.cat!==undefined){st.cat=d.cat;render()}
 else if(d.open){openSheet(Number(d.open))}
 else if(d.ask){st.confirm=Number(d.ask);render()}
 else if(d.del){S.entries=S.entries.filter(e=>e.id!==Number(d.del));st.confirm=null;save();render();toast('Registro borrado')}
-else if(d.hab){const o=dayOf(today());o[d.hab]=!o[d.hab];save();render()}
+else if(d.hab){const o=dayOf(curDay());o[d.hab]=!o[d.hab];o.t=Date.now();save();render()}
+else if(d.dnav){const x=pd(curDay());x.setDate(x.getDate()+Number(d.dnav));const k=iso(x);st.day=k>=today()?null:k;render();window.scrollTo(0,0)}
+else if(d.dsel){st.day=d.dsel>=today()?null:d.dsel;render()}
+else if(d.x==='saveDay'){[['dbk','bike'],['dkg','kg'],['dcm','cm']].forEach(([id,f])=>{const el=$(id);if(el){const v=el.value.trim(),o=dayOf(curDay());o[f]=v===''?'':Number(v.replace(',','.'))}});markSaved();const o=dayOf(curDay());toast('Día guardado: '+fmt(curDay())+' · '+habN(curDay())+'/4 hábitos'+(o.kg?' · '+num(o.kg)+' kg':'')+(o.cm?' · cintura '+num(o.cm)+' cm':''));const s=$('dsum');if(s)s.innerHTML=daySum();const w=document.querySelector('.w7 .td b');if(w)w.textContent=habN(curDay())}
 else if(d.rask){st.rconf=Number(d.rask);render()}
 else if(d.rdel){const id=Number(d.rdel),r=S.rides.find(x=>x.id===id);if(r){const o=dayOf(r.date);o.bike=Math.max(0,(Number(o.bike)||0)-(Number(r.min)||0))}S.rides=S.rides.filter(x=>x.id!==id);st.rconf=null;save();render();toast('Salida borrada')}
 else if(d.x==='rideNew'){openRide()}
